@@ -62,8 +62,10 @@ static int deinit(struct module_t *thiz)
 {
 	face_ae_ctx_t *ctx = (face_ae_ctx_t *)thiz->module_ctx;
 
-	ctx->api->close_model(ctx->handle, TDL_SUPPORTED_MODEL_FACE);
-	ctx->api->destroy_handle(ctx->handle);
+	if (ctx != NULL && ctx->api != NULL && ctx->handle != NULL) {
+		ctx->api->close_model(ctx->handle, TDL_SUPPORTED_MODEL_FACE);
+		ctx->api->destroy_handle(ctx->handle);
+	}
 
 	unload_tdl_sdk_lib();
 	module_queue_deinit(&thiz->queue);
@@ -212,7 +214,10 @@ static int stop(struct module_t *thiz)
 {
 	clog_i("pipe_id: %d\n", thiz->pipe_id);
 	thiz->thread_run = 0;
-	pthread_join(thiz->thread_id, NULL);
+	if (thiz->thread_id != 0) {
+		pthread_join(thiz->thread_id, NULL);
+		thiz->thread_id = 0;
+	}
 	return 0;
 }
 

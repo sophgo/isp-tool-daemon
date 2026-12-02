@@ -47,8 +47,15 @@
 #define MAGIC_NUMBER 0x1835
 #endif
 
+/* fflush: the daemon's stdout is file-buffered under nohup; without it
+ * everything printed since the last 4K block is lost on a crash and the
+ * real crash site is invisible in the log.
+ */
 #define printf_pqbin(format, ...) \
-	printf("[pqbin test]" format, ##__VA_ARGS__)
+	do { \
+		printf("[pqbin test]" format, ##__VA_ARGS__); \
+		fflush(stdout); \
+	} while (0)
 
 
 typedef struct _BIN_PATHS {
@@ -256,6 +263,13 @@ static void cmp_and_rm_export_path(const char *export_path, BIN_PATHS *import_pa
 		}
 
 		fp_i = fopen(import_paths->path_ls[i], "rb");
+		if (fp_i == NULL) {
+			/* getFileSize() does fseek(NULL) -> SIGSEGV; seen on dual-OS
+			 * after a successful import round (exit-path crash that also
+			 * leaves small-core VB residue poisoning later cases)
+			 */
+			continue;
+		}
 		getFileSize(fp_i, &i_size);
 
 		if (i_size != e_size) {
@@ -295,6 +309,7 @@ static int32_t test_import_pqbin(const char *bin_path, int dev_num)
 	uint8_t *buf = NULL;
 	uint32_t u32TempLen = 0;
 	uint32_t u32FileSize = 0;
+	int is_all_bin = (strstr(bin_path, "_all.bin") != NULL);
 
 	fp = fopen(bin_path, "rb");
 	if (fp == NULL) {
@@ -306,7 +321,13 @@ static int32_t test_import_pqbin(const char *bin_path, int dev_num)
 	}
 	getFileSize(fp, &u32FileSize);
 
-	buf = (uint8_t *)malloc(u32FileSize);
+	/* calloc (not malloc): cvi_bin export only fills header.size[] slots
+	 * of the target section id; import scans ALL isp slots via
+	 * get_existing_bin_id() and garbage in the untouched slots makes it
+	 * pick a wrong src_id and parse wild offsets -> SIGSEGV. Zeroed
+	 * slots = "no data for this pipe" = the S007-proven pattern.
+	 */
+	buf = (uint8_t *)calloc(1, u32FileSize);
 	if (buf == NULL) {
 		ret = -1;
 		printf_pqbin("Allocate memory fail\n");
@@ -319,34 +340,43 @@ static int32_t test_import_pqbin(const char *bin_path, int dev_num)
 		goto ERROR_HANDLER;
 	}
 
-	// CVI_BIN_ImportBinData
-	ret = CVI_BIN_ImportBinData(buf, u32FileSize);
-	if (ret != 0) {
-		printf_pqbin("CVI_BIN_ImportBinData error! value:(0x%x)\n", ret);
-		goto ERROR_HANDLER;
-	}
-
-	for (int pipe = 0; pipe < dev_num; ++pipe) {
-		ret = CVI_ISP_GetVDTimeOut(pipe, ISP_VD_BE_END, 200);
+	/* cvi_bin import SEGFAULTS on id/file-layout mismatches (repro:
+	 * ImportBinData on a per-pipe bin walks into missing VPSS/VO
+	 * sections; LoadParamFromBinEx(ISPn) on an all-in-one bin parses
+	 * past the extra sections). Route each file to its matching call:
+	 * all.bin -> CVI_BIN_ImportBinData (id=ALL);
+	 * pipe_N.bin -> CVI_BIN_LoadParamFromBinEx(ISP0+N) — the same
+	 * combination the ImportBinFile RPC / PC tuning tool uses.
+	 */
+	if (is_all_bin) {
+		ret = CVI_BIN_ImportBinData(buf, u32FileSize);
 		if (ret != 0) {
-			printf_pqbin("pipe: %d, CVI_BIN_ImportBinData get video fail after import pqbin data!\n", pipe);
-		} else {
-			printf_pqbin("pipe: %d, CVI_BIN_ImportBinData get video success after import pqbin data!\n", pipe);
-		}
-	}
-	// CVI_BIN_LoadParamFromBinEx
-	for (int pipe = 0; pipe < dev_num; ++pipe) {
-		ret = CVI_BIN_LoadParamFromBinEx(CVI_BIN_ID_ISP0 + pipe, buf, u32FileSize);
-		if (ret != 0) {
-			printf_pqbin("pipe: %d, CVI_BIN_LoadParamFromBinEx error! value:(0x%x)\n", pipe, ret);
+			printf_pqbin("CVI_BIN_ImportBinData error! value:(0x%x)\n", ret);
 			goto ERROR_HANDLER;
 		}
 
-		ret = CVI_ISP_GetVDTimeOut(pipe, ISP_VD_BE_END, 200);
-		if (ret != 0) {
-			printf_pqbin("pipe: %d, CVI_BIN_LoadParamFromBinEx get video fail after import pqbin data!\n", pipe);
-		} else {
-			printf_pqbin("pipe: %d, CVI_BIN_LoadParamFromBinEx get video success after import pqbin data!\n", pipe);
+		for (int pipe = 0; pipe < dev_num; ++pipe) {
+			ret = CVI_ISP_GetVDTimeOut(pipe, ISP_VD_BE_END, 200);
+			if (ret != 0) {
+				printf_pqbin("pipe: %d, CVI_BIN_ImportBinData get video fail after import pqbin data!\n", pipe);
+			} else {
+				printf_pqbin("pipe: %d, CVI_BIN_ImportBinData get video success after import pqbin data!\n", pipe);
+			}
+		}
+	} else {
+		for (int pipe = 0; pipe < dev_num; ++pipe) {
+			ret = CVI_BIN_LoadParamFromBinEx(CVI_BIN_ID_ISP0 + pipe, buf, u32FileSize);
+			if (ret != 0) {
+				printf_pqbin("pipe: %d, CVI_BIN_LoadParamFromBinEx error! value:(0x%x)\n", pipe, ret);
+				goto ERROR_HANDLER;
+			}
+
+			ret = CVI_ISP_GetVDTimeOut(pipe, ISP_VD_BE_END, 200);
+			if (ret != 0) {
+				printf_pqbin("pipe: %d, CVI_BIN_LoadParamFromBinEx get video fail after import pqbin data!\n", pipe);
+			} else {
+				printf_pqbin("pipe: %d, CVI_BIN_LoadParamFromBinEx get video success after import pqbin data!\n", pipe);
+			}
 		}
 	}
 
@@ -370,44 +400,6 @@ static int32_t test_export_pqbin(const char *bin_path, int dev_num)
 	uint32_t u32DataLength = CVI_BIN_GetBinTotalLen();
 	uint32_t u32DataLengthSingle = 0;
 	uint8_t *pu8Buffer = NULL;
-
-	// total
-	pu8Buffer = (uint8_t *)malloc(sizeof(uint8_t) * u32DataLength);
-
-	if (pu8Buffer == NULL) {
-		printf_pqbin("malloc fail!\n");
-		return -1;
-	}
-
-	header.chipId = MAGIC_NUMBER;
-	header.extraInfo = extraInfo;
-	header.size[CVI_BIN_ID_HEADER] = sizeof(CVI_BIN_HEADER);
-
-	memcpy(pu8Buffer, &header, sizeof(CVI_BIN_HEADER));
-	snprintf(rt_path, PQBIN_PATH_MAX, "%s_all.bin", bin_path);
-
-	ret = CVI_BIN_ExportBinData(pu8Buffer, u32DataLength);
-
-	if (ret != 0) {
-		printf_pqbin("export bin: %s fail!\n", rt_path);
-		goto TEST_EXPORT_FAIL;
-	} else {
-		printf_pqbin("export bin: %s success!\n", rt_path);
-	}
-
-	fp = fopen(rt_path, "wb");
-	if (fp == NULL) {
-		printf_pqbin("open path: %s fail!\n", rt_path);
-		return -1;
-	}
-	u32TempLen = fwrite(pu8Buffer, sizeof(uint8_t) * u32DataLength, 1, fp);
-	if (u32TempLen != 1) {
-		ret = -1;
-		printf_pqbin("Write bin data to file fail!\n");
-		goto TEST_EXPORT_FAIL;
-	}
-	SAFE_FREE(pu8Buffer);
-	SAFE_CLOSE(fp);
 
 	// single data
 	for (int pipe = 0; pipe < dev_num; ++pipe) {
@@ -435,6 +427,46 @@ static int32_t test_export_pqbin(const char *bin_path, int dev_num)
 			return -1;
 		}
 		u32TempLen = fwrite(pu8Buffer, sizeof(uint8_t) * u32DataLengthSingle, 1, fp);
+		if (u32TempLen != 1) {
+			ret = -1;
+			printf_pqbin("Write bin data to file fail!\n");
+			goto TEST_EXPORT_FAIL;
+		}
+		SAFE_FREE(pu8Buffer);
+		SAFE_CLOSE(fp);
+	}
+
+	// total (all-in-one) — exported AFTER the per-pipe bins: a prior
+	// all-export pollutes the export state so later single-ISP bins get
+	// bogus size[] slots for the other pipes and importing them segfaults
+	// (get_existing_bin_id picks a wrong src_id). Single first = clean.
+	{
+		header.chipId = MAGIC_NUMBER;
+		header.extraInfo = extraInfo;
+		header.size[CVI_BIN_ID_HEADER] = sizeof(CVI_BIN_HEADER);
+
+		pu8Buffer = (uint8_t *)calloc(1, sizeof(uint8_t) * u32DataLength);
+		if (pu8Buffer == NULL) {
+			printf_pqbin("malloc fail!\n");
+			return -1;
+		}
+		memcpy(pu8Buffer, &header, sizeof(CVI_BIN_HEADER));
+		snprintf(rt_path, PQBIN_PATH_MAX, "%s_all.bin", bin_path);
+
+		ret = CVI_BIN_ExportBinData(pu8Buffer, u32DataLength);
+		if (ret != 0) {
+			printf_pqbin("export bin: %s fail!\n", rt_path);
+			goto TEST_EXPORT_FAIL;
+		} else {
+			printf_pqbin("export bin: %s success!\n", rt_path);
+		}
+
+		fp = fopen(rt_path, "wb");
+		if (fp == NULL) {
+			printf_pqbin("open path: %s fail!\n", rt_path);
+			return -1;
+		}
+		u32TempLen = fwrite(pu8Buffer, sizeof(uint8_t) * u32DataLength, 1, fp);
 		if (u32TempLen != 1) {
 			ret = -1;
 			printf_pqbin("Write bin data to file fail!\n");

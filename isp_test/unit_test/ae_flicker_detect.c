@@ -185,6 +185,25 @@ int flicker_detect_test_main(VI_PIPE ViPipe)
 
 	sleep(1);
 
+	/* Non-interactive path for daemon auto-test mode (stdin is EOF under
+	 * nohup: the scanf menu below would spin forever). Runs the default
+	 * parameter detection once and exits with the same status lines.
+	 */
+	if (getenv("CVI_FLICKER_AUTO") != NULL) {
+		CVI_S32 ret;
+
+		CVI_ISP_GetFlickerDetectAttr(ViPipe, &stFlickerDetectAttr);
+		stFlickerDetectAttr.bEnable = CVI_TRUE;
+		stFlickerDetectAttr.u8DetectThr[0] = 14;
+		stFlickerDetectAttr.u8DetectThr[1] = 20;
+		stFlickerDetectAttr.u8DetectThr[2] = 20;
+		stFlickerDetectAttr.u8LumaStableThr = 8;
+		stFlickerDetectAttr.u16DarkThr = 340;
+		ret = run_50hz_60hz_flicker_detect(ViPipe, &stFlickerDetectAttr);
+		printf("Exit flicker detect test.\n");
+		return ret;
+	}
+
 	system("stty erase ^H");
 
 	do {

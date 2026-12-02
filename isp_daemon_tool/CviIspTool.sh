@@ -22,7 +22,9 @@ while getopts "hrt:" OPTION; do
         t)
             echo "start isp auto test case: $OPTARG"
             export CVI_ISP_AUTO_TEST_CASE="$OPTARG"
-            export PQBIN_DIR="/mnt/sd/res_mars3/pqbin"
+            # respect a caller-provided dir (default lives on the
+            # read-only rootfs and can never be created on some boards)
+            export PQBIN_DIR="${PQBIN_DIR:-/mnt/sd/res_mars3/pqbin}"
             ;;
         h)
             echo "Usage:"

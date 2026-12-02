@@ -126,9 +126,17 @@ int main(int argc, char **argv)
 #endif
 	}
 ERROR:
+	/* Stop daemon2 (RPC dispatch + telemetry worker) BEFORE tearing down the
+	 * pipes. The telemetry worker samples the ISP tuning mirror of live
+	 * pipes; after isp_tun_buf_unmap() get_post_tuning_buf_addr() still
+	 * returns a stale pointer and CVI_ISP_GetFrameID() can still succeed in
+	 * that window, so collecting after destroy_pipe() dereferences an
+	 * unmapped buffer. Symptom: SIGSEGV on Ctrl+C whenever a PQ tool is
+	 * connected to the telemetry port (5569).
+	 */
+	isp_daemon2_uninit();
 	destroy_pipe(p_pipe_cfg);
 	cvi_raw_dump_uninit();
-	isp_daemon2_uninit();
 	daemon_pipe_cfg_deinit(&p_pipe_cfg);
 
 	ret = CVI_SYS_Exit();

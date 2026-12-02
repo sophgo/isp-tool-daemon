@@ -1318,7 +1318,7 @@ static void __attribute__((constructor)) reg_test_DRC_DRCAttr_AdaptiveRatio(void
 	reg_api_test_fn(test_DRC_DRCAttr_AdaptiveRatio);
 }
 
-static int test_DRC_DRCAttr_ColorProtStr(VI_PIPE ViPipe)
+static int test_DRC_DRCAttr_ColorSuppStr(VI_PIPE ViPipe)
 {
 	CVI_S32 ret = CVI_SUCCESS;
 	ISP_DRC_ATTR_S attr;
@@ -1329,12 +1329,12 @@ static int test_DRC_DRCAttr_ColorProtStr(VI_PIPE ViPipe)
 		return ret;
 	}
 	// check default value test
-	if (attr.ColorProtStr != 1) {
-		TEST_FAIL("test default value: 1 != %d\n", (int)attr.ColorProtStr);
+	if (attr.ColorSuppStr != 8) {
+		TEST_FAIL("test default value: 8 != %d\n", (int)attr.ColorSuppStr);
 		return CVI_FAILURE;
 	}
 	// set minimum value
-	attr.ColorProtStr = 0;
+	attr.ColorSuppStr = 0;
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
 	if (ret != CVI_SUCCESS) {
 		TEST_FAIL("test minimum value failed\n");
@@ -1346,7 +1346,7 @@ static int test_DRC_DRCAttr_ColorProtStr(VI_PIPE ViPipe)
 		return ret;
 	}
 	// set maximum value
-	attr.ColorProtStr = 255;
+	attr.ColorSuppStr = 32;
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
 	if (ret != CVI_SUCCESS) {
 		TEST_FAIL("test maximum value failed\n");
@@ -1358,73 +1358,7 @@ static int test_DRC_DRCAttr_ColorProtStr(VI_PIPE ViPipe)
 		return ret;
 	}
 	// set random value
-	attr.ColorProtStr = rand_range(0, 255);
-	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
-	if (ret != CVI_SUCCESS) {
-		TEST_FAIL("test random value failed\n");
-		return ret;
-	}
-	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
-	if (ret != CVI_SUCCESS) {
-		TEST_FAIL("test random value failed at VD wait\n");
-		return ret;
-	}
-	// restore default value
-	attr.ColorProtStr = 1;
-	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
-	if (ret != CVI_SUCCESS) {
-		TEST_FAIL("restore default value failed\n");
-		return ret;
-	}
-	return CVI_SUCCESS;
-}
-
-static void __attribute__((constructor)) reg_test_DRC_DRCAttr_ColorProtStr(void)
-{
-	reg_api_test_fn(test_DRC_DRCAttr_ColorProtStr);
-}
-
-static int test_DRC_DRCAttr_ColorProtThr(VI_PIPE ViPipe)
-{
-	CVI_S32 ret = CVI_SUCCESS;
-	ISP_DRC_ATTR_S attr;
-
-	ret = CVI_ISP_GetDRCAttr(ViPipe, &attr);
-	if (ret != CVI_SUCCESS) {
-		TEST_FAIL("CVI_ISP_GetDRCAttr failed\n");
-		return ret;
-	}
-	// check default value test
-	if (attr.ColorProtThr != 0) {
-		TEST_FAIL("test default value: 0 != %d\n", (int)attr.ColorProtThr);
-		return CVI_FAILURE;
-	}
-	// set minimum value
-	attr.ColorProtThr = 0;
-	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
-	if (ret != CVI_SUCCESS) {
-		TEST_FAIL("test minimum value failed\n");
-		return ret;
-	}
-	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
-	if (ret != CVI_SUCCESS) {
-		TEST_FAIL("test minimum value failed at VD wait\n");
-		return ret;
-	}
-	// set maximum value
-	attr.ColorProtThr = 4095;
-	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
-	if (ret != CVI_SUCCESS) {
-		TEST_FAIL("test maximum value failed\n");
-		return ret;
-	}
-	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
-	if (ret != CVI_SUCCESS) {
-		TEST_FAIL("test maximum value failed at VD wait\n");
-		return ret;
-	}
-	// set random value
-	attr.ColorProtThr = rand_range(0, 4095);
+	attr.ColorSuppStr = rand_range(0, 32);
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
 	if (ret != CVI_SUCCESS) {
 		TEST_FAIL("test random value failed\n");
@@ -1436,14 +1370,14 @@ static int test_DRC_DRCAttr_ColorProtThr(VI_PIPE ViPipe)
 		return ret;
 	}
 	// set abnormal value test
-	attr.ColorProtThr = rand_range(4096, 65535);
+	attr.ColorSuppStr = rand_range(33, 255);
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
 	if (ret == CVI_SUCCESS) {
 		TEST_FAIL("test abnormal value should fail\n");
 		return CVI_FAILURE;
 	}
 	// restore default value
-	attr.ColorProtThr = 0;
+	attr.ColorSuppStr = 8;
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
 	if (ret != CVI_SUCCESS) {
 		TEST_FAIL("restore default value failed\n");
@@ -1452,9 +1386,148 @@ static int test_DRC_DRCAttr_ColorProtThr(VI_PIPE ViPipe)
 	return CVI_SUCCESS;
 }
 
-static void __attribute__((constructor)) reg_test_DRC_DRCAttr_ColorProtThr(void)
+static void __attribute__((constructor)) reg_test_DRC_DRCAttr_ColorSuppStr(void)
 {
-	reg_api_test_fn(test_DRC_DRCAttr_ColorProtThr);
+	reg_api_test_fn(test_DRC_DRCAttr_ColorSuppStr);
+}
+
+static int test_DRC_DRCAttr_ColorSuppThr(VI_PIPE ViPipe)
+{
+	CVI_S32 ret = CVI_SUCCESS;
+	ISP_DRC_ATTR_S attr;
+
+	ret = CVI_ISP_GetDRCAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("CVI_ISP_GetDRCAttr failed\n");
+		return ret;
+	}
+	// check default value test
+	if (attr.ColorSuppThr != 0) {
+		TEST_FAIL("test default value: 0 != %d\n", (int)attr.ColorSuppThr);
+		return CVI_FAILURE;
+	}
+	// set minimum value
+	attr.ColorSuppThr = 0;
+	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test minimum value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test minimum value failed at VD wait\n");
+		return ret;
+	}
+	// set maximum value
+	attr.ColorSuppThr = 64;
+	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test maximum value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test maximum value failed at VD wait\n");
+		return ret;
+	}
+	// set random value
+	attr.ColorSuppThr = rand_range(0, 64);
+	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test random value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test random value failed at VD wait\n");
+		return ret;
+	}
+	// set abnormal value test
+	attr.ColorSuppThr = rand_range(65, 255);
+	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
+	if (ret == CVI_SUCCESS) {
+		TEST_FAIL("test abnormal value should fail\n");
+		return CVI_FAILURE;
+	}
+	// restore default value
+	attr.ColorSuppThr = 0;
+	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("restore default value failed\n");
+		return ret;
+	}
+	return CVI_SUCCESS;
+}
+
+static void __attribute__((constructor)) reg_test_DRC_DRCAttr_ColorSuppThr(void)
+{
+	reg_api_test_fn(test_DRC_DRCAttr_ColorSuppThr);
+}
+
+static int test_DRC_DRCAttr_ColorSuppLow(VI_PIPE ViPipe)
+{
+	CVI_S32 ret = CVI_SUCCESS;
+	ISP_DRC_ATTR_S attr;
+
+	ret = CVI_ISP_GetDRCAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("CVI_ISP_GetDRCAttr failed\n");
+		return ret;
+	}
+	// check default value test
+	if (attr.ColorSuppLow != 255) {
+		TEST_FAIL("test default value: 255 != %d\n", (int)attr.ColorSuppLow);
+		return CVI_FAILURE;
+	}
+	// set minimum value
+	attr.ColorSuppLow = 0;
+	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test minimum value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test minimum value failed at VD wait\n");
+		return ret;
+	}
+	// set maximum value
+	attr.ColorSuppLow = 255;
+	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test maximum value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test maximum value failed at VD wait\n");
+		return ret;
+	}
+	// set random value
+	attr.ColorSuppLow = rand_range(0, 255);
+	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test random value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test random value failed at VD wait\n");
+		return ret;
+	}
+	// restore default value
+	attr.ColorSuppLow = 255;
+	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("restore default value failed\n");
+		return ret;
+	}
+	return CVI_SUCCESS;
+}
+
+static void __attribute__((constructor)) reg_test_DRC_DRCAttr_ColorSuppLow(void)
+{
+	reg_api_test_fn(test_DRC_DRCAttr_ColorSuppLow);
 }
 
 static int test_DRC_DRCAttr_Strength_manual(VI_PIPE ViPipe)
@@ -1534,13 +1607,13 @@ static int test_DRC_DRCAttr_Strength_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// check default value test
-	CVI_U8 default_val_0[ISP_AUTO_ISO_STRENGTH_NUM] = { 64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64 };
-	if (memcmp(default_val_0, attr.stAuto.Strength, sizeof(CVI_U8) * ISP_AUTO_ISO_STRENGTH_NUM) != 0) {
+	CVI_U8 default_val_0[ISP_AUTO_LV_NUM] = { 64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64 };
+	if (memcmp(default_val_0, attr.stAuto.Strength, sizeof(CVI_U8) * ISP_AUTO_LV_NUM) != 0) {
 		TEST_FAIL("test default value failed\n");
 		return CVI_FAILURE;
 	}
 	// set minimum value
-	for (int j = 0; j < ISP_AUTO_ISO_STRENGTH_NUM; ++j) {
+	for (int j = 0; j < ISP_AUTO_LV_NUM; ++j) {
 		attr.stAuto.Strength[j] = 0;
 	}
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
@@ -1554,7 +1627,7 @@ static int test_DRC_DRCAttr_Strength_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// set maximum value
-	for (int j = 0; j < ISP_AUTO_ISO_STRENGTH_NUM; ++j) {
+	for (int j = 0; j < ISP_AUTO_LV_NUM; ++j) {
 		attr.stAuto.Strength[j] = 255;
 	}
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
@@ -1568,7 +1641,7 @@ static int test_DRC_DRCAttr_Strength_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// set random value
-	for (int j = 0; j < ISP_AUTO_ISO_STRENGTH_NUM; ++j) {
+	for (int j = 0; j < ISP_AUTO_LV_NUM; ++j) {
 		attr.stAuto.Strength[j] = rand_range(0, 255);
 	}
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
@@ -1582,8 +1655,8 @@ static int test_DRC_DRCAttr_Strength_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// restore default value
-	CVI_U8 restore_val_0[ISP_AUTO_ISO_STRENGTH_NUM] = { 64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64 };
-	memcpy(attr.stAuto.Strength, restore_val_0, sizeof(CVI_U8) * ISP_AUTO_ISO_STRENGTH_NUM);
+	CVI_U8 restore_val_0[ISP_AUTO_LV_NUM] = { 64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64 };
+	memcpy(attr.stAuto.Strength, restore_val_0, sizeof(CVI_U8) * ISP_AUTO_LV_NUM);
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
 	if (ret != CVI_SUCCESS) {
 		TEST_FAIL("restore default value failed\n");
@@ -1674,13 +1747,13 @@ static int test_DRC_DRCAttr_StrengthMin_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// check default value test
-	CVI_U8 default_val_0[ISP_AUTO_ISO_STRENGTH_NUM] = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
-	if (memcmp(default_val_0, attr.stAuto.StrengthMin, sizeof(CVI_U8) * ISP_AUTO_ISO_STRENGTH_NUM) != 0) {
+	CVI_U8 default_val_0[ISP_AUTO_LV_NUM] = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
+	if (memcmp(default_val_0, attr.stAuto.StrengthMin, sizeof(CVI_U8) * ISP_AUTO_LV_NUM) != 0) {
 		TEST_FAIL("test default value failed\n");
 		return CVI_FAILURE;
 	}
 	// set minimum value
-	for (int j = 0; j < ISP_AUTO_ISO_STRENGTH_NUM; ++j) {
+	for (int j = 0; j < ISP_AUTO_LV_NUM; ++j) {
 		attr.stAuto.StrengthMin[j] = 0;
 	}
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
@@ -1694,7 +1767,7 @@ static int test_DRC_DRCAttr_StrengthMin_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// set maximum value
-	for (int j = 0; j < ISP_AUTO_ISO_STRENGTH_NUM; ++j) {
+	for (int j = 0; j < ISP_AUTO_LV_NUM; ++j) {
 		attr.stAuto.StrengthMin[j] = 255;
 	}
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
@@ -1708,7 +1781,7 @@ static int test_DRC_DRCAttr_StrengthMin_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// set random value
-	for (int j = 0; j < ISP_AUTO_ISO_STRENGTH_NUM; ++j) {
+	for (int j = 0; j < ISP_AUTO_LV_NUM; ++j) {
 		attr.stAuto.StrengthMin[j] = rand_range(0, 255);
 	}
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
@@ -1722,8 +1795,8 @@ static int test_DRC_DRCAttr_StrengthMin_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// restore default value
-	CVI_U8 restore_val_0[ISP_AUTO_ISO_STRENGTH_NUM] = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
-	memcpy(attr.stAuto.StrengthMin, restore_val_0, sizeof(CVI_U8) * ISP_AUTO_ISO_STRENGTH_NUM);
+	CVI_U8 restore_val_0[ISP_AUTO_LV_NUM] = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
+	memcpy(attr.stAuto.StrengthMin, restore_val_0, sizeof(CVI_U8) * ISP_AUTO_LV_NUM);
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
 	if (ret != CVI_SUCCESS) {
 		TEST_FAIL("restore default value failed\n");
@@ -1814,13 +1887,13 @@ static int test_DRC_DRCAttr_StrengthMax_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// check default value test
-	CVI_U8 default_val_0[ISP_AUTO_ISO_STRENGTH_NUM] = { 255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255 };
-	if (memcmp(default_val_0, attr.stAuto.StrengthMax, sizeof(CVI_U8) * ISP_AUTO_ISO_STRENGTH_NUM) != 0) {
+	CVI_U8 default_val_0[ISP_AUTO_LV_NUM] = { 255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255 };
+	if (memcmp(default_val_0, attr.stAuto.StrengthMax, sizeof(CVI_U8) * ISP_AUTO_LV_NUM) != 0) {
 		TEST_FAIL("test default value failed\n");
 		return CVI_FAILURE;
 	}
 	// set minimum value
-	for (int j = 0; j < ISP_AUTO_ISO_STRENGTH_NUM; ++j) {
+	for (int j = 0; j < ISP_AUTO_LV_NUM; ++j) {
 		attr.stAuto.StrengthMax[j] = 0;
 	}
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
@@ -1834,7 +1907,7 @@ static int test_DRC_DRCAttr_StrengthMax_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// set maximum value
-	for (int j = 0; j < ISP_AUTO_ISO_STRENGTH_NUM; ++j) {
+	for (int j = 0; j < ISP_AUTO_LV_NUM; ++j) {
 		attr.stAuto.StrengthMax[j] = 255;
 	}
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
@@ -1848,7 +1921,7 @@ static int test_DRC_DRCAttr_StrengthMax_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// set random value
-	for (int j = 0; j < ISP_AUTO_ISO_STRENGTH_NUM; ++j) {
+	for (int j = 0; j < ISP_AUTO_LV_NUM; ++j) {
 		attr.stAuto.StrengthMax[j] = rand_range(0, 255);
 	}
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
@@ -1862,8 +1935,8 @@ static int test_DRC_DRCAttr_StrengthMax_auto(VI_PIPE ViPipe)
 		return ret;
 	}
 	// restore default value
-	CVI_U8 restore_val_0[ISP_AUTO_ISO_STRENGTH_NUM] = { 255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255 };
-	memcpy(attr.stAuto.StrengthMax, restore_val_0, sizeof(CVI_U8) * ISP_AUTO_ISO_STRENGTH_NUM);
+	CVI_U8 restore_val_0[ISP_AUTO_LV_NUM] = { 255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255 };
+	memcpy(attr.stAuto.StrengthMax, restore_val_0, sizeof(CVI_U8) * ISP_AUTO_LV_NUM);
 	ret = CVI_ISP_SetDRCAttr(ViPipe, &attr);
 	if (ret != CVI_SUCCESS) {
 		TEST_FAIL("restore default value failed\n");

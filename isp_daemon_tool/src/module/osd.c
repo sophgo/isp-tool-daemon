@@ -107,17 +107,19 @@ static int deinit(struct module_t *thiz)
 
 	osd_ctx_t *ctx = (osd_ctx_t *)thiz->module_ctx;
 
-	for (int i = 0; i < OSD_NUM; i++) {
-		ret = CVI_RGN_DetachFromChn(ctx->rgn_hdl[i], &ctx->chn);
-		if (ret != CVI_SUCCESS) {
-			clog_e("CVI_RGN_DetachFromChn failed with %#x\n", ret);
-			return ret;
-		}
+	if (ctx != NULL) {
+		for (int i = 0; i < OSD_NUM; i++) {
+			ret = CVI_RGN_DetachFromChn(ctx->rgn_hdl[i], &ctx->chn);
+			if (ret != CVI_SUCCESS) {
+				clog_e("CVI_RGN_DetachFromChn failed with %#x\n", ret);
+				return ret;
+			}
 
-		ret = CVI_RGN_Destroy(ctx->rgn_hdl[i]);
-		if (ret != CVI_SUCCESS) {
-			clog_e("CVI_RGN_Destroy failed with %#x\n", ret);
-			return ret;
+			ret = CVI_RGN_Destroy(ctx->rgn_hdl[i]);
+			if (ret != CVI_SUCCESS) {
+				clog_e("CVI_RGN_Destroy failed with %#x\n", ret);
+				return ret;
+			}
 		}
 	}
 
@@ -395,7 +397,10 @@ static int stop(struct module_t *thiz)
 {
 	clog_i("pipe_id: %d\n", thiz->pipe_id);
 	thiz->thread_run = 0;
-	pthread_join(thiz->thread_id, NULL);
+	if (thiz->thread_id != 0) {
+		pthread_join(thiz->thread_id, NULL);
+		thiz->thread_id = 0;
+	}
 	return 0;
 }
 

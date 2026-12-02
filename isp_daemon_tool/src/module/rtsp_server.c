@@ -752,17 +752,47 @@ static int rtp_send_h26x_frame(rtsp_session_t *session,
 	int ret = 0;
 	uint8_t payload_type = 0;
 	//uint32_t vpts = (1000 / 25) * (RTP_CLOCK / 1000); // fps = 25
-	uint64_t diff_ms = (ts - session->rtp_session->last_time_stamp) /
-			   1000; // convert us to ms
 
-	session->rtp_session->last_time_stamp = ts;
-	if (diff_ms > 2000) {
-		diff_ms = 40;
+	// Peek the NAL header byte right after the 3/4-byte start code:
+	// only VCL NALs advance the RTP timeline; non-VCL NALs (SEI/SPS/
+	// PPS/AUD...) reuse the RTP timestamp of the previous VCL NAL
+	// (RFC 6184)
+	uint8_t nal_hdr = 0;
+
+	if (frame_size >= 5) {
+		if (frame[0] == 0 && frame[1] == 0 && frame[2] == 0 &&
+		    frame[3] == 1)
+			nal_hdr = frame[4];
+		else if (frame_size >= 4)
+			nal_hdr = frame[3];
+	}
+	uint8_t nal_type = (codec_type == RTSP_CODEC_H265) ?
+				   (nal_hdr & 0x7E) >> 1 :
+				   (nal_hdr & 0x1F);
+	int is_vcl = (codec_type == RTSP_CODEC_H265) ?
+			     (nal_type <= 9 ||
+			      (nal_type >= 16 && nal_type <= 21)) :
+			     (nal_type >= 1 && nal_type <= 5);
+
+	uint64_t diff_us = 0;
+
+	if (is_vcl) {
+		if (ts > session->rtp_session->last_time_stamp) {
+			diff_us = ts - session->rtp_session->last_time_stamp;
+		}
+		session->rtp_session->last_time_stamp = ts;
+		/* non-advancing pts (raw-replay re-sends the same frame, or any
+		 * pts-regressing source) must still advance the RTP timeline,
+		 * else the client's -t/duration logic and AU recovery stall */
+		if (diff_us == 0 || diff_us > 2000000) {
+			diff_us = 40000;
+		}
 	}
 
-	// Calculate RTP timestamp based on the difference in milliseconds
-	// and the RTP clock rate (90kHz)
-	uint32_t vpts = (diff_ms * RTP_CLOCK + 500) / 1000;
+	// Convert the us delta directly in the 90kHz domain to avoid
+	// ms truncation drift (~1% / ~36s per hour with ms rounding)
+	uint32_t vpts = (uint32_t)((diff_us * RTP_CLOCK + 500000) /
+				   1000000);
 
 	clog_d("vpts: %d\n", vpts);
 

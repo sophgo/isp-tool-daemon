@@ -272,6 +272,152 @@ static void __attribute__((constructor)) reg_test_LDCI_LDCIAttr_BlockNum(void)
 	reg_api_test_fn(test_LDCI_LDCIAttr_BlockNum);
 }
 
+static int test_LDCI_LDCIAttr_DRCLinkEnable(VI_PIPE ViPipe)
+{
+	CVI_S32 ret = CVI_SUCCESS;
+	ISP_LDCI_ATTR_S attr;
+
+	ret = CVI_ISP_GetLDCIAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("CVI_ISP_GetLDCIAttr failed\n");
+		return ret;
+	}
+	// check default value test
+	if (attr.DRCLinkEnable != 0) {
+		TEST_FAIL("test default value: 0 != %d\n", (int)attr.DRCLinkEnable);
+		return CVI_FAILURE;
+	}
+	// set minimum value
+	attr.DRCLinkEnable = 0;
+	ret = CVI_ISP_SetLDCIAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test minimum value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test minimum value failed at VD wait\n");
+		return ret;
+	}
+	// set maximum value
+	attr.DRCLinkEnable = 1;
+	ret = CVI_ISP_SetLDCIAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test maximum value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test maximum value failed at VD wait\n");
+		return ret;
+	}
+	// set random value
+	attr.DRCLinkEnable = rand_range(0, 1);
+	ret = CVI_ISP_SetLDCIAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test random value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test random value failed at VD wait\n");
+		return ret;
+	}
+	// set abnormal value test
+	attr.DRCLinkEnable = rand_range(2, 255);
+	ret = CVI_ISP_SetLDCIAttr(ViPipe, &attr);
+	if (ret == CVI_SUCCESS) {
+		TEST_FAIL("test abnormal value should fail\n");
+		return CVI_FAILURE;
+	}
+	// restore default value
+	attr.DRCLinkEnable = 0;
+	ret = CVI_ISP_SetLDCIAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("restore default value failed\n");
+		return ret;
+	}
+	return CVI_SUCCESS;
+}
+
+static void __attribute__((constructor)) reg_test_LDCI_LDCIAttr_DRCLinkEnable(void)
+{
+	reg_api_test_fn(test_LDCI_LDCIAttr_DRCLinkEnable);
+}
+
+static int test_LDCI_LDCIAttr_DRCLinkAtten(VI_PIPE ViPipe)
+{
+	CVI_S32 ret = CVI_SUCCESS;
+	ISP_LDCI_ATTR_S attr;
+
+	ret = CVI_ISP_GetLDCIAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("CVI_ISP_GetLDCIAttr failed\n");
+		return ret;
+	}
+	// check default value test
+	CVI_U8 default_val[17] = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
+	if (memcmp(default_val, attr.DRCLinkAtten, sizeof(CVI_U8) * 17) != 0) {
+		TEST_FAIL("test default value failed\n");
+		return CVI_FAILURE;
+	}
+	// set minimum value
+	for (int i = 0; i < 17; ++i) {
+		attr.DRCLinkAtten[i] = 0;
+	}
+	ret = CVI_ISP_SetLDCIAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test minimum value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test minimum value failed at VD wait\n");
+		return ret;
+	}
+	// set maximum value
+	for (int i = 0; i < 17; ++i) {
+		attr.DRCLinkAtten[i] = 255;
+	}
+	ret = CVI_ISP_SetLDCIAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test maximum value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test maximum value failed at VD wait\n");
+		return ret;
+	}
+	// set random value
+	for (int i = 0; i < 17; i++) {
+		attr.DRCLinkAtten[i] = rand_range(0, 255);
+	}
+	ret = CVI_ISP_SetLDCIAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test random value failed\n");
+		return ret;
+	}
+	ret = CVI_ISP_GetVDTimeOut(ViPipe, ISP_VD_BE_END, 200);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("test random value failed at VD wait\n");
+		return ret;
+	}
+	// restore default value
+	memcpy(attr.DRCLinkAtten, default_val, sizeof(CVI_U8) * 17);
+	ret = CVI_ISP_SetLDCIAttr(ViPipe, &attr);
+	if (ret != CVI_SUCCESS) {
+		TEST_FAIL("restore default value failed\n");
+		return ret;
+	}
+	return CVI_SUCCESS;
+}
+
+static void __attribute__((constructor)) reg_test_LDCI_LDCIAttr_DRCLinkAtten(void)
+{
+	reg_api_test_fn(test_LDCI_LDCIAttr_DRCLinkAtten);
+}
+
 static int test_LDCI_LDCIAttr_LdciStrength_manual(VI_PIPE ViPipe)
 {
 	CVI_S32 ret = CVI_SUCCESS;

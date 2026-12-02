@@ -146,7 +146,7 @@ static void *worker(void *arg)
 
 		ret = CVI_VENC_GetStream(chn, pstStream, DAEMON_TIMEOUT_MS);
 		if (ret != CVI_SUCCESS) {
-			clog_e("venc chn: %d, get stream fail...\n", chn);
+			clog_e("venc chn: %d, get stream fail: %#x...\n", chn, ret);
 			free(pstStream->pstPack);
 			free(pstStream);
 			continue;
@@ -265,7 +265,10 @@ static int stop(struct module_t *thiz)
 {
 	clog_i("chn_id: %d\n", thiz->pipe_id);
 	thiz->thread_run = 0;
-	pthread_join(thiz->thread_id, NULL);
+	if (thiz->thread_id != 0) {
+		pthread_join(thiz->thread_id, NULL);
+		thiz->thread_id = 0;
+	}
 	return 0;
 }
 

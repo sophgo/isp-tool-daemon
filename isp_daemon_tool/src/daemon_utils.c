@@ -33,67 +33,77 @@ int dump_video_frame(FILE *fp, void *pframe)
 	return 0;
 }
 
-SENSOR_CFG_S *get_sensor_cfg(char *ini_path)
+static SENSOR_CFG_S sensor_cfg;
+static bool sensor_cfg_inited;
+
+SENSOR_CFG_S *get_sensor_cfg(void)
 {
-	static SENSOR_CFG_S sensor_cfg;
-	static int is_initialized;
+	if (!sensor_cfg_inited) {
+		clog_e("sensor_cfg not init, please call init_sensor_cfg first\n");
+		return NULL;
+	}
+
+	return &sensor_cfg;
+}
+
+SENSOR_CFG_S *init_sensor_cfg(daemon_pipe_cfg_t *p_cfg)
+{
 	CVI_S32 s32Ret;
 
-	if (!is_initialized) {
-		memset(&sensor_cfg, 0, sizeof(SENSOR_CFG_S));
+	if (sensor_cfg_inited) {
+		return &sensor_cfg;
+	}
 
-		if (ini_path == NULL) {
-			clog_e("First call must provide valid ini path\n");
-			return NULL;
-		}
+	memset(&sensor_cfg, 0, sizeof(SENSOR_CFG_S));
 
-		s32Ret = CVI_SNS_SetIniPath(ini_path);
-		if (s32Ret == CVI_FAILURE) {
-			clog_e("[ERROR] set ini path: %s fail\n", ini_path);
-			return NULL;
-		}
+	s32Ret = CVI_SNS_SetIniPath(p_cfg->sns_cfg_ini);
+	if (s32Ret == CVI_FAILURE) {
+		clog_e("[ERROR] set ini path: %s fail\n", p_cfg->sns_cfg_ini);
+		return NULL;
+	}
 
-		s32Ret = CVI_SNS_ParseIni(&sensor_cfg);
-		if (s32Ret == CVI_FAILURE) {
-			clog_e("[ERROR] Parse fail\n");
-			return NULL;
-		}
+	s32Ret = CVI_SNS_ParseIni(&sensor_cfg);
+	if (s32Ret == CVI_FAILURE) {
+		clog_e("[ERROR] Parse fail\n");
+		return NULL;
+	}
 
-		s32Ret = CVI_SNS_GetConfigInfo(&sensor_cfg);
-		if (s32Ret == CVI_FAILURE) {
-			clog_e("[ERROR] get sns cfg failed\n");
-			return NULL;
-		}
+	s32Ret = CVI_SNS_GetConfigInfo(&sensor_cfg);
+	if (s32Ret == CVI_FAILURE) {
+		clog_e("[ERROR] get sns cfg failed\n");
+		return NULL;
+	}
 
+	if (!p_cfg->is_fastboot_mode) {
 		s32Ret = CVI_SNS_SetSnsDrvCfg(&sensor_cfg);
 		if (s32Ret == CVI_FAILURE) {
 			clog_e("[ERROR] set sns_drv failed\n");
 			return NULL;
 		}
+	}
 
-		// Handle multiple sensors sharing the same reset pin
-		// Keep the first one, mark subsequent ones as -1 to skip reset
-		SNS_INI_CFG_S *stSnsIniCfg = &sensor_cfg.sns_ini_cfg;
+	// Handle multiple sensors sharing the same reset pin
+	// Keep the first one, mark subsequent ones as -1 to skip reset
+	SNS_INI_CFG_S *stSnsIniCfg = &sensor_cfg.sns_ini_cfg;
 
-		for (int i = 0; i < stSnsIniCfg->devNum && i < VI_MAX_DEV_NUM; i++) {
-			if (stSnsIniCfg->s32RstPort[i] == -1 || stSnsIniCfg->s32RstPin[i] == -1) {
-				continue;
-			}
-			// Check if subsequent sensors use the same reset pin
-			for (int j = i + 1; j < stSnsIniCfg->devNum && j < VI_MAX_DEV_NUM; j++) {
-				if (stSnsIniCfg->s32RstPort[j] == stSnsIniCfg->s32RstPort[i] &&
-					stSnsIniCfg->s32RstPin[j] == stSnsIniCfg->s32RstPin[i]) {
-					clog_i("sensor_%d and sensor_%d use same reset pin (port=%d, pin=%d), "
-						   "disable sensor_%d reset\n",
-						   i, j, stSnsIniCfg->s32RstPort[i], stSnsIniCfg->s32RstPin[i], j);
-					stSnsIniCfg->s32RstPort[j] = -1;
-					stSnsIniCfg->s32RstPin[j] = -1;
-				}
+	for (int i = 0; i < stSnsIniCfg->devNum && i < VI_MAX_DEV_NUM; i++) {
+		if (stSnsIniCfg->s32RstPort[i] == -1 || stSnsIniCfg->s32RstPin[i] == -1) {
+			continue;
+		}
+		// Check if subsequent sensors use the same reset pin
+		for (int j = i + 1; j < stSnsIniCfg->devNum && j < VI_MAX_DEV_NUM; j++) {
+			if (stSnsIniCfg->s32RstPort[j] == stSnsIniCfg->s32RstPort[i] &&
+				stSnsIniCfg->s32RstPin[j] == stSnsIniCfg->s32RstPin[i]) {
+				clog_i("sensor_%d and sensor_%d use same reset pin (port=%d, pin=%d), "
+					   "disable sensor_%d reset\n",
+					   i, j, stSnsIniCfg->s32RstPort[i], stSnsIniCfg->s32RstPin[i], j);
+				stSnsIniCfg->s32RstPort[j] = -1;
+				stSnsIniCfg->s32RstPin[j] = -1;
 			}
 		}
-
-		is_initialized = 1;
 	}
+
+	sensor_cfg_inited = true;
 
 	return &sensor_cfg;
 }

@@ -452,7 +452,7 @@ static int init_isp_pub_attr(uint8_t pipe_id, void *video_src_cfg)
 	ISP_PUB_ATTR_S stPubAttr;
 	module_video_src_cfg_t *cfg = (module_video_src_cfg_t *)video_src_cfg;
 	raw_replay_cfg_t *replay_cfg = &cfg->raw_replay_cfg;
-	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg(NULL);
+	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg();
 
 	memset(&stPubAttr, 0, sizeof(ISP_PUB_ATTR_S));
 
@@ -511,7 +511,7 @@ static int load_pqbin(uint8_t pipe_id, void *video_src_cfg)
 	uint8_t *pqbin_buf = NULL;
 	size_t pqbin_size = 0;
 	char pqbin_path[256] = {0};
-	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg(NULL);
+	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg();
 
 	module_video_src_cfg_t *cfg = (module_video_src_cfg_t *)video_src_cfg;
 

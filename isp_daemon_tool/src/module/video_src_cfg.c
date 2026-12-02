@@ -376,7 +376,7 @@ static int init_vi_chn(uint8_t pipe_id, module_video_src_cfg_t *cfg, SENSOR_CFG_
 int module_video_src_init(uint8_t pipe_id, void *video_src_cfg)
 {
 	CVI_S32 s32Ret = CVI_SUCCESS;
-	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg(NULL);
+	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg();
 	module_video_src_cfg_t *cfg = (module_video_src_cfg_t *)video_src_cfg;
 
 	if (cfg->enable_teaisp_bnr) {

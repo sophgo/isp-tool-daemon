@@ -175,7 +175,7 @@ static CVI_S32 replay_vi_start_chn(raw_replay_cfg_t *cfg)
 	VI_CHN_ATTR_S stChnAttr = {0};
 
 	memcpy(&stChnAttr, &CHN_ATTR_DEFAULT, sizeof(VI_CHN_ATTR_S));
-	stChnAttr.enPixelFormat = PIXEL_FORMAT_NV21;
+	stChnAttr.enPixelFormat = VI_PIXEL_FORMAT;
 	stChnAttr.stSize.u32Width = cfg->width;
 	stChnAttr.stSize.u32Height = cfg->height;
 	stChnAttr.enDynamicRange =
@@ -332,8 +332,16 @@ static CVI_S32 replay_send_usr_pic(raw_replay_cfg_t *cfg)
 
 	if (CVI_VI_SendPipeRaw(1, PipeId, pstVideoFrame, 0) != CVI_SUCCESS) {
 		clog_e("Trig vsync failed\n");
+		CVI_VB_ReleaseBlock(blk_le);
+		if (cfg->wdr_mode)
+			CVI_VB_ReleaseBlock(blk_se);
 		return CVI_FAILURE;
 	}
+
+	// the trig frame is not owned by VI; release the scratch blocks
+	CVI_VB_ReleaseBlock(blk_le);
+	if (cfg->wdr_mode)
+		CVI_VB_ReleaseBlock(blk_se);
 
 	return CVI_SUCCESS;
 }

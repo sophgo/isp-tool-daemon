@@ -27,11 +27,18 @@ CDEPS = $(patsubst $(SDIR)/%.c, $(TMP_FOLDER)/%.d, $(wildcard $(SDIR)/*.c))
 TARGET = pqbin_export_tool
 
 LIBS += -lisp -lisp_algo -lae -lawb -laf -lcvi_bin -lcvi_ispd2
+ifeq ($(CONFIG_ENABLE_SDK_ASAN), y)
+LIBS += $(shell PKG_CONFIG_PATH=$(MW_PATH)/pkgconfig pkg-config --libs --define-variable=mw_dir=$(MW_PATH) cvi_common)
+STATIC_LIBS =
+ASAN_LDFLAGS = -fsanitize=address -fno-omit-frame-pointer
+else
 STATIC_LIBS = -static
+ASAN_LDFLAGS =
+endif
 
 LOCAL_CFLAGS = $(DEFS) $(INCS)
 LOCAL_CFLAGS += -MMD -MP
-LOCAL_LDFLAGS = -L$(MW_LIB) $(STATIC_LIBS) -Wl,--start-group $(LIBS) -lpthread -lm -Wl,--end-group
+LOCAL_LDFLAGS = -L$(MW_LIB) $(STATIC_LIBS) $(ASAN_LDFLAGS) -Wl,--start-group $(LIBS) -lpthread -lm -Wl,--end-group
 
 INSTALL_DIR = ../install
 

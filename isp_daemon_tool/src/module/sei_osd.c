@@ -374,7 +374,10 @@ static int stop(struct module_t *thiz)
 {
 	clog_i("pipe_id: %d\n", thiz->pipe_id);
 	thiz->thread_run = 0;
-	pthread_join(thiz->thread_id, NULL);
+	if (thiz->thread_id != 0) {
+		pthread_join(thiz->thread_id, NULL);
+		thiz->thread_id = 0;
+	}
 	return 0;
 }
 

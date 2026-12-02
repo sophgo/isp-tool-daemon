@@ -71,7 +71,6 @@ static int deinit(struct module_t *thiz)
 
 	if (cvi_rtsp_deinit(thiz->pipe_id) != 0) {
 		clog_e("cvi_rtsp_deinit: %d failed\n", thiz->pipe_id);
-		return -1;
 	}
 
 	if (thiz->module_cfg) {
@@ -144,7 +143,10 @@ static int stop(struct module_t *thiz)
 {
 	clog_i("pipe_id: %d\n", thiz->pipe_id);
 	thiz->thread_run = 0;
-	pthread_join(thiz->thread_id, NULL);
+	if (thiz->thread_id != 0) {
+		pthread_join(thiz->thread_id, NULL);
+		thiz->thread_id = 0;
+	}
 	return 0;
 }
 

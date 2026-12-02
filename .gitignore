@@ -13,3 +13,4 @@ self_test.out
 bmodel_test
 pqbin_export_tool
 template
+awb_simulation_tool

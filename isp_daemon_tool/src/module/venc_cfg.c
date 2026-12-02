@@ -41,7 +41,6 @@ static int init_chn_input_cfg(module_venc_cfg_t *cfg, chnInputCfg *pIc)
 		p_coding_param->TimingInfoPresentFlag;
 	pIc->fixedFrameRateFlag = p_coding_param->FixedFrameRateFlag;
 	pIc->numUnitsInTick = p_coding_param->NumUnitsInTick;
-	pIc->timeScale = 25; // !!! hard code 25 fps
 
 	// gop mode
 	vc_gop_mode_t *p_gop_mode = &cfg->vc_cfg.st_gop_mode;
@@ -60,6 +59,20 @@ static int init_chn_input_cfg(module_venc_cfg_t *cfg, chnInputCfg *pIc)
 	pIc->bVariFpsEn = p_rc_attr->VariableFPS;
 	pIc->srcFramerate = p_rc_attr->SrcFrmRate;
 	pIc->framerate = p_rc_attr->DstFrmRate;
+	// VUI time info, follow DstFrmRate instead of the old hard-coded 25.
+	// H.264: fps = timeScale / (2 * numUnitsInTick)
+	// H.265: fps = timeScale / numUnitsInTick
+	// cv184x daemon streams H.265 by default, so the factor 2 must only
+	// be applied for H.264 — otherwise the H.265 VUI fps is doubled and
+	// raw-replay RTSP pulls stall. Guard against 0 values (illegal VUI).
+	if (pIc->framerate <= 0)
+		pIc->framerate = 25;
+	if (pIc->numUnitsInTick <= 0)
+		pIc->numUnitsInTick = 1;
+	if (!strcmp(pIc->codec, "264"))
+		pIc->timeScale = pIc->framerate * 2 * pIc->numUnitsInTick;
+	else
+		pIc->timeScale = pIc->framerate * pIc->numUnitsInTick;
 	pIc->statTime = p_rc_attr->StatTime;
 	pIc->bitrate = p_rc_attr->BitRate;
 	pIc->maxbitrate = p_rc_attr->MaxBitrate;

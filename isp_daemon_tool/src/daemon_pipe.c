@@ -16,7 +16,7 @@ static struct module_pipe_t *pdaemon_pipe;
 static int create_normal_boot_pipe(int pipe_id, struct module_pipe_t *daemon_pipe, daemon_pipe_cfg_t *p_cfg)
 {
 	struct module_t module;
-	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg(NULL);
+	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg();
 
 	module_video_src_cfg_t *video_src_cfg =
 		(module_video_src_cfg_t *)calloc(1, sizeof(module_video_src_cfg_t));
@@ -214,7 +214,7 @@ static int create_normal_boot_pipe(int pipe_id, struct module_pipe_t *daemon_pip
 static int create_fastboot_pipe(int pipe_id, struct module_pipe_t *daemon_pipe, daemon_pipe_cfg_t *p_cfg)
 {
 	struct module_t module;
-	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg(NULL);
+	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg();
 
 	memset(&module, 0, sizeof(struct module_t));
 
@@ -274,7 +274,7 @@ static int create_fastboot_pipe(int pipe_id, struct module_pipe_t *daemon_pipe, 
 static int init_comm_vb_pool(daemon_pipe_cfg_t *p_cfg)
 {
 	int ret = 0;
-	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg(NULL);
+	SENSOR_CFG_S *sensor_cfg = get_sensor_cfg();
 	SNS_INI_CFG_S *stSnsIniCfg = &sensor_cfg->sns_ini_cfg;
 	SNS_CFG_S *stSnsCfg = &sensor_cfg->sns_cfg;
 	CVI_U32 u32BlkSize;
@@ -311,7 +311,7 @@ static int init_comm_vb_pool(daemon_pipe_cfg_t *p_cfg)
 			Vb_cnt = 3;
 		}
 
-		if (p_cfg->video_pipe_cfg.buf_blk_cnt > (int)Vb_cnt) {
+		if (p_cfg->video_pipe_cfg.buf_blk_cnt > 0) {
 			Vb_cnt = p_cfg->video_pipe_cfg.buf_blk_cnt;
 		}
 
@@ -389,9 +389,9 @@ int create_pipe(daemon_pipe_cfg_t *p_cfg)
 	memset(&module, 0, sizeof(struct module_t));
 
 	// parse sensor cfg ini
-	sensor_cfg = get_sensor_cfg(p_cfg->sns_cfg_ini);
+	sensor_cfg = init_sensor_cfg(p_cfg);
 	if (sensor_cfg == NULL) {
-		clog_e("get sensor cfg fail!\n");
+		clog_e("init sensor cfg fail!\n");
 		return -1;
 	}
 
@@ -440,7 +440,15 @@ int create_pipe(daemon_pipe_cfg_t *p_cfg)
 
 	do {
 		if (g_main_loop_run == 0 ||
-			p_cfg[0].enable_dump_boot_video) {
+			p_cfg[0].enable_dump_boot_video ||
+			p_cfg[0].raw_replay_enable ||
+			p_cfg[0].is_fastboot_mode) {
+			// replay mode has no live sensor frame source; waiting here
+			// deadlocks: BE frames are only produced after SendPipeRaw,
+			// and consumers (video_src thread) start after this loop.
+			// fastboot: RTOS defers VENC StartRecvFrame to our attach, so
+			// BE frames stall (online pipeline backpressure) until
+			// venc_fastboot worker starts consuming; waiting here deadlocks.
 			break;
 		}
 		ret = CVI_ISP_GetVDTimeOut(0, ISP_VD_BE_END,
@@ -465,15 +473,19 @@ int create_pipe(daemon_pipe_cfg_t *p_cfg)
 
 int destroy_pipe(daemon_pipe_cfg_t *p_cfg)
 {
-	for (int i = 0; i < p_cfg->dev_num; i++) {
-		clog_i("destroy pipe: %d\n", i);
-		module_pipe_stop(&pdaemon_pipe[i]);
-		module_pipe_deinit(&pdaemon_pipe[i]);
-		module_pipe_destroy(&pdaemon_pipe[i]);
-	}
+	if (pdaemon_pipe == NULL) {
+		clog_w("no pipe created, skip pipe teardown\n");
+	} else {
+		for (int i = 0; i < p_cfg->dev_num; i++) {
+			clog_i("destroy pipe: %d\n", i);
+			module_pipe_stop(&pdaemon_pipe[i]);
+			module_pipe_deinit(&pdaemon_pipe[i]);
+			module_pipe_destroy(&pdaemon_pipe[i]);
+		}
 
-	free(pdaemon_pipe);
-	pdaemon_pipe = NULL;
+		free(pdaemon_pipe);
+		pdaemon_pipe = NULL;
+	}
 
 	if (p_cfg->is_fastboot_mode == 0) {
 		deinit_comm_vb_pool();

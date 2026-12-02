@@ -73,10 +73,12 @@ static int deinit(struct module_t *thiz)
 {
 	clog_i("chn_id: %d\n", thiz->pipe_id);
 
-	rtsp_server_cnt--;
-	if (rtsp_server_cnt == 0) {
-		CVI_RTSP_Stop(prtsp_server_ctx);
-		CVI_RTSP_Destroy(&prtsp_server_ctx);
+	if (rtsp_server_cnt > 0) {
+		rtsp_server_cnt--;
+		if (rtsp_server_cnt == 0) {
+			CVI_RTSP_Stop(prtsp_server_ctx);
+			CVI_RTSP_Destroy(&prtsp_server_ctx);
+		}
 	}
 
 	if (thiz->module_cfg) {
@@ -241,7 +243,10 @@ static int stop(struct module_t *thiz)
 {
 	clog_i("chn_id: %d\n", thiz->pipe_id);
 	thiz->thread_run = 0;
-	pthread_join(thiz->thread_id, NULL);
+	if (thiz->thread_id != 0) {
+		pthread_join(thiz->thread_id, NULL);
+		thiz->thread_id = 0;
+	}
 	return 0;
 }
 

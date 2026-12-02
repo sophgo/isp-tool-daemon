@@ -10,7 +10,11 @@ UNIT_TEST_SDIR = $(PWD)/unit_test
 SRCS = $(wildcard $(API_TEST_SDIR)/*.c)
 SRCS += $(wildcard $(UNIT_TEST_SDIR)/*.c)
 
-INCS += -I$(MW_INC) -I$(ISP_INC) -I$(KERNEL_INC) -I$(SYS_INC)
+INCS += -I$(MW_PATH)/modules/isp/cv184x/isp-daemon2/inc
+INCS += -I$(MW_INC) -I$(ISP_INC) -I$(KERNEL_INC)
+ifneq ($(SYS_INC),)
+INCS += -I$(SYS_INC)
+endif
 INCS += -I$(API_TEST_SDIR) -I$(UNIT_TEST_SDIR)
 
 OBJS = $(SRCS:.c=.o)

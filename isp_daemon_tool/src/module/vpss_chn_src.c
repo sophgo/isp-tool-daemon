@@ -106,7 +106,10 @@ static int stop(struct module_t *thiz)
 
 	clog_i("grp: %d, chn: %d\n", cfg->src_grp_id, cfg->chn_id);
 	thiz->thread_run = 0;
-	pthread_join(thiz->thread_id, NULL);
+	if (thiz->thread_id != 0) {
+		pthread_join(thiz->thread_id, NULL);
+		thiz->thread_id = 0;
+	}
 	return 0;
 }
 

@@ -44,6 +44,10 @@ static int init(struct module_t *thiz)
 
 	thiz->module_ctx = ctx;
 
+	for (int vpss_chn = 0; vpss_chn < VPSS_MAX_CHN_NUM; vpss_chn++) {
+		ctx->chn_vb_pool[vpss_chn] = VB_INVALID_POOLID;
+	}
+
 	clog_i("vpss grp %d attr: maxw=%u, maxh=%u, pixfmt=%d\n",
 		vpss_cfg->grp_id,
 		vpss_cfg->st_vpss_grp_attr.u32MaxW,
@@ -131,7 +135,7 @@ static int deinit(struct module_t *thiz)
 	vpss_ctx_t *ctx = (vpss_ctx_t *)thiz->module_ctx;
 	module_vpss_cfg_t *vpss_cfg = (module_vpss_cfg_t *)thiz->module_cfg;
 
-	for (int vpss_chn = 0; vpss_chn < vpss_cfg->chn_num; vpss_chn++) {
+	for (int vpss_chn = 0; ctx != NULL && vpss_chn < vpss_cfg->chn_num; vpss_chn++) {
 
 		if (ctx->chn_vb_pool[vpss_chn] != VB_INVALID_POOLID) {
 			ret = CVI_VPSS_DetachVbPool(vpss_cfg->grp_id, vpss_chn);
@@ -336,7 +340,10 @@ static int stop(struct module_t *thiz)
 
 	clog_i("vpss grp_id: %d\n", vpss_cfg->grp_id);
 	thiz->thread_run = 0;
-	pthread_join(thiz->thread_id, NULL);
+	if (thiz->thread_id != 0) {
+		pthread_join(thiz->thread_id, NULL);
+		thiz->thread_id = 0;
+	}
 	return 0;
 }
 
